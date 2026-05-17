@@ -123,6 +123,60 @@ header h1 {
 .status-text.online { color: #4ade80; }
 .status-text.offline { color: #f87171; }
 
+.metric {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+}
+
+.metric-label {
+    width: 2.5rem;
+    color: #aaaacc;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.metric-bar {
+    flex: 1;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.metric-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 3px;
+    transition: width 0.6s;
+    background: linear-gradient(90deg, #4ade80, #22d3ee);
+}
+
+.metric-fill.warning {
+    background: linear-gradient(90deg, #fbbf24, #f97316);
+}
+
+.metric-fill.danger {
+    background: linear-gradient(90deg, #f87171, #ef4444);
+}
+
+.metric-value {
+    width: 4.5rem;
+    text-align: right;
+    color: #ccccee;
+    flex-shrink: 0;
+}
+
+.metric-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.45rem;
+    font-size: 0.8rem;
+    color: #ccccee;
+}
+
 footer {
     text-align: center;
     font-size: 0.8rem;

@@ -49,6 +49,39 @@
                     <p class="status-text" id="dns-status">Checking...</p>
                 </div>
             </div>
+
+            <div class="card" data-service="sys">
+                <div class="card-header">
+                    <span class="indicator" id="sys-indicator"></span>
+                    <h2>SYS</h2>
+                </div>
+                <div class="card-body">
+                    <p class="host">db1.lab.vbox</p>
+                    <p class="ip">192.168.56.12</p>
+
+                    <div class="metric">
+                        <span class="metric-label">RAM</span>
+                        <div class="metric-bar"><div class="metric-fill" id="sys-ram-bar"></div></div>
+                        <span class="metric-value" id="sys-ram-text">—</span>
+                    </div>
+
+                    <div class="metric">
+                        <span class="metric-label">DSK</span>
+                        <div class="metric-bar"><div class="metric-fill" id="sys-dsk-bar"></div></div>
+                        <span class="metric-value" id="sys-dsk-text">—</span>
+                    </div>
+
+                    <div class="metric-row">
+                        <span class="metric-label">CPU</span>
+                        <span id="sys-load-text">—</span>
+                    </div>
+
+                    <div class="metric-row">
+                        <span class="metric-label">PG</span>
+                        <span id="sys-pg-text">—</span>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <footer>

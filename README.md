@@ -237,12 +237,49 @@ Since the certificate is self-signed, your browser will show a warning:
 
 It also launches a Python health-server on port 8080 that:
 - Returns JSON with PostgreSQL status
-- Has CORS headers for cross-origin requests from web1
 - Checks via `pg_isready`
 
 ```bash
 sudo -u postgres psql -c "\l labdb"
 ```
+
+### 5.1 Connecting to PostgreSQL from Outside
+
+PostgreSQL listens on `localhost` + `192.168.56.12` (private network only — no port forwarding, no `*`).
+
+#### SSH Bastion Tunnel (from host)
+
+Use `db1` as a jump host:
+
+```bash
+# Create a tunnel: host:5433 → db1:localhost:5432
+vagrant ssh db1 -- -L 5433:localhost:5432
+```
+
+Keep the tunnel open, then in another terminal:
+
+```bash
+psql -h localhost -p 5433 -U labuser -d labdb
+```
+
+#### Direct from web1 via private network
+
+Since `pg_hba.conf` allows the `192.168.56.0/24` subnet, `web1` can connect directly:
+
+```bash
+vagrant ssh web1
+psql -h db1.lab.vbox -U labuser labdb
+```
+
+#### Why this approach?
+
+| Aspect | Production pattern | Our setup |
+|--------|-------------------|-----------|
+| No `0.0.0.0` | ✅ | ✅ `localhost,192.168.56.12` |
+| No port forward | ✅ | ✅ |
+| SSH bastion | ✅ | ✅ `vagrant ssh db1 -L` |
+| Network auth | ✅ | ✅ `pg_hba.conf` subnet rule |
+| Encrypted in transit | ✅ (TLS) | ⚠️ lab only, no TLS |
 
 ---
 

@@ -454,6 +454,182 @@ vagrant ssh dns    && sudo journalctl -u named --no-pager -n 20
 
 ---
 
+## 10. Troubleshooting & Known Issues
+
+### 10.1 Vagrant Box Not Found (404)
+
+```
+The box 'ubuntu/noble64' could not be found or could not be accessed in the remote catalog.
+```
+
+**Cause:** Canonical stopped publishing official Vagrant boxes starting from Ubuntu 24.04 (Noble).
+
+**Diagnosis:**
+
+```bash
+vagrant status
+vagrant box list
+```
+
+**Fix:** Use `bento/ubuntu-24.04` (maintained by Chef/Bento).
+
+### 10.2 Vagrantfile Syntax Error
+
+```
+Vagrantfile:XX: syntax error, unexpected end
+```
+
+**Cause:** Extra or missing `end` in Ruby blocks. Each `do` needs a matching `end`.
+
+**Diagnosis:**
+
+```bash
+grep -n "^end$" Vagrantfile
+# Count do..end pairs
+grep -c " do " Vagrantfile
+grep -c "^end$" Vagrantfile
+```
+
+**Typical fix:** Remove leftover `end` from a removed `unless`/`if` block.
+
+### 10.3 nginx Not Listening on Port 443
+
+**Diagnosis:**
+
+```bash
+vagrant ssh web1
+sudo ss -tlnp | grep -E '443|80|8080'
+sudo nginx -t
+sudo journalctl -u nginx --no-pager -n 20 --no-hostname
+```
+
+**Fixes:**
+- If 443 missing: `sudo nginx -t && sudo systemctl reload nginx`
+- If config error: read the `nginx -t` output and fix the exact line
+
+### 10.4 Dashboard Shows "Error 0" for DB/DNS
+
+**Cause:** `mode: 'no-cors'` in `fetch()` — browser blocks reading the response status.
+
+**Diagnosis:**
+
+```bash
+vagrant ssh web1
+curl -s http://127.0.0.1:8080/    # should return JSON
+# Check script.js for 'no-cors'
+grep -n 'no-cors' web/script.js
+```
+
+**Fix:** Remove `mode: 'no-cors'` from `fetch()` calls in `web/script.js`.
+
+### 10.5 Dashboard Shows "Offline" After Enabling HTTPS
+
+**Cause:** Mixed Content — browser blocks HTTP fetches from an HTTPS page.
+
+**Diagnosis:** Open browser DevTools (F12) → Console → look for `Mixed Content` errors.
+
+```
+Console: Mixed Content: The page at 'https://...' was loaded over HTTPS,
+but requested an insecure resource 'http://...'
+```
+
+**Fix:** All internal API calls go through nginx reverse proxy (`/api/health/*`) — same-origin, no mixed content.
+
+### 10.6 "Address already in use" on vagrant provision
+
+```
+OSError: [Errno 98] Address already in use
+```
+
+**Cause:** Old Python metrics/health server still running on the port, new instance can't bind.
+
+**Diagnosis:**
+
+```bash
+vagrant ssh web1
+ps aux | grep metrics-
+cat /var/log/metrics-web.log   # will show the error
+```
+
+**Manual fix:**
+
+```bash
+sudo pkill -f metrics-web.py 2>/dev/null; sleep 1
+sudo nohup python3 /usr/local/bin/metrics-web.py > /var/log/metrics-web.log 2>&1 &
+```
+
+**Automatic fix:** `vagrant provision web1` (scripts now include `pkill -f` before launch).
+
+### 10.7 Metrics Show "?" (nginx_conn)
+
+**Cause:** Python metrics server fetches `nginx_status` URL, but HTTP → 301 → HTTPS → SSL error with self-signed cert.
+
+**Diagnosis:**
+
+```bash
+vagrant ssh web1
+curl -s http://127.0.0.1:8080/nginx_status
+# Expected: "Active connections: 1 server accepts handled requests"
+curl -s http://127.0.0.1:8082/ | python3 -m json.tool
+# Expected: { "nginx_conn": 1, ... }
+```
+
+**Fix:** `stub_status` listens on a separate port (`127.0.0.1:8080`) without SSL — no redirect, no cert issue.
+
+### 10.8 Metrics Show "?" (pg_connections)
+
+**Cause:** `psql -U postgres` run from `root` fails peer authentication (root ≠ postgres).
+
+**Diagnosis:**
+
+```bash
+vagrant ssh db1
+sudo -u postgres psql -Atc "SELECT count(*) FROM pg_stat_activity"
+# Expected: a number
+curl -s http://127.0.0.1:8081/ | python3 -m json.tool
+```
+
+**Fix:** Use `sudo -u postgres psql` in the Python subprocess call.
+
+### 10.9 DNS Resolution Issues
+
+**Diagnosis:**
+
+```bash
+vagrant ssh web1
+resolvectl dns eth1          # should show 192.168.56.5
+resolvectl domain eth1       # should show lab.vbox
+ping -c1 web1.lab.vbox       # → 192.168.56.11
+ping -c1 db1.lab.vbox        # → 192.168.56.12
+dig db1.lab.vbox @192.168.56.5 +short   # → 192.168.56.12
+nslookup db1.lab.vbox 192.168.56.5
+```
+
+**Fix:** Ensure `setup-dns.sh` ran on each VM, or re-run: `vagrant provision web1 db1`.
+
+### 10.10 Self-Signed Certificate Warning
+
+This is expected in a lab environment. The certificate is self-signed and not trusted by any CA.
+
+**Browser:**
+- **Chrome/Edge:** click `Advanced` → `Proceed to web1.lab.vbox (unsafe)`
+- **Firefox:** click `Accept the Risk and Continue`
+
+**Permanent fix (add cert to trusted store on Windows):**
+
+```bash
+vagrant ssh web1
+sudo cat /etc/nginx/ssl/lab.crt   # copy the output
+```
+
+Save as `lab.crt`, then as Administrator:
+
+```powershell
+certutil -addstore Root lab.crt
+```
+
+---
+
 ## Vagrant Commands
 
 | Command | Action |

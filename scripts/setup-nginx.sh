@@ -37,4 +37,5 @@ NGINX
 
 cp -r /vagrant/web/* /var/www/html/
 
-systemctl enable --now nginx
+systemctl enable nginx
+nginx -t && systemctl reload nginx || systemctl start nginx

@@ -216,26 +216,14 @@ sudo -u postgres psql -c "\l labdb"
 
 ## 6. Vagrantfile
 
-The Vagrantfile automatically checks if DNS at `192.168.56.5:53` is reachable:
-- If DNS **does not respond** — provisions the `dns` VM with Oracle Linux 10 + BIND
-- If DNS **is already running** — skips DNS VM creation
+The Vagrantfile always provisions the `dns` VM with Oracle Linux 10 + BIND
 
 ```ruby
-require 'socket'
-
-$dns_available = false
-begin
-  Socket.tcp("192.168.56.5", 53, connect_timeout: 2) { $dns_available = true }
-rescue
-  $dns_available = false
-end
-
 Vagrant.configure("2") do |config|
   config.vm.box = "bento/ubuntu-24.04"
   pg_password = File.read("secrets/pg_password.txt").strip rescue "changeme"
 
-  unless $dns_available
-    config.vm.define "dns" do |dns|
+  config.vm.define "dns" do |dns|
       dns.vm.box = "oraclelinux/10"
       dns.vm.box_url = "https://oracle.github.io/vagrant-projects/boxes/oraclelinux/10.json"
       dns.vm.hostname = "dns"

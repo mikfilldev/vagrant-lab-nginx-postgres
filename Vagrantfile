@@ -1,19 +1,9 @@
-require 'socket'
-
-$dns_available = false
-begin
-  Socket.tcp("192.168.56.5", 53, connect_timeout: 2) { $dns_available = true }
-rescue
-  $dns_available = false
-end
-
 Vagrant.configure("2") do |config|
   config.vm.box = "bento/ubuntu-24.04"
 
   pg_password = File.read("secrets/pg_password.txt").strip rescue "changeme"
 
-  unless $dns_available
-    config.vm.define "dns" do |dns|
+  config.vm.define "dns" do |dns|
       dns.vm.box = "oraclelinux/10"
       dns.vm.box_url = "https://oracle.github.io/vagrant-projects/boxes/oraclelinux/10.json"
       dns.vm.hostname = "dns"

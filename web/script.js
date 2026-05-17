@@ -1,46 +1,16 @@
 const CHECKS = [
-    {
-        id: 'web',
-        url: '/',
-        label: 'WEB',
-        ok: (res) => res.status === 200,
-    },
-    {
-        id: 'db',
-        url: '/api/health/db',
-        label: 'DB',
-        ok: (res) => res.status === 200,
-    },
-    {
-        id: 'dns',
-        url: '/api/health/dns',
-        label: 'DNS',
-        ok: (res) => res.status === 200,
-    },
-    {
-        id: 'sys',
-        url: '/api/health/sys',
-        label: 'SYS',
-        ok: (res) => res.status === 200,
-    },
+    { id: 'web', url: '/', label: 'WEB', ok: (res) => res.status === 200 },
+    { id: 'db', url: '/api/health/db', label: 'DB', ok: (res) => res.status === 200 },
+    { id: 'dns', url: '/api/health/dns', label: 'DNS', ok: (res) => res.status === 200 },
 ];
 
-function $(id) {
-    return document.getElementById(id);
-}
+function $(id) { return document.getElementById(id); }
 
 function setStatus(id, state, msg) {
     const indicator = $(`${id}-indicator`);
     const statusEl = $(`${id}-status`);
-    if (indicator) {
-        indicator.className = 'indicator';
-        indicator.classList.add(state);
-    }
-    if (statusEl) {
-        statusEl.className = 'status-text';
-        statusEl.classList.add(state);
-        statusEl.textContent = msg;
-    }
+    if (indicator) { indicator.className = 'indicator'; indicator.classList.add(state); }
+    if (statusEl) { statusEl.className = 'status-text'; statusEl.classList.add(state); statusEl.textContent = msg; }
 }
 
 function setBar(id, pct) {
@@ -57,44 +27,57 @@ function fmtMb(mb) {
     return `${mb}MB`;
 }
 
-async function checkSys() {
+function applyMetrics(prefix, d) {
+    setBar(`${prefix}-ram-bar`, d.mem_used_pct);
+    $(`${prefix}-ram-text`).textContent = `${d.mem_used_pct}% (${fmtMb(d.mem_total_mb - d.mem_avail_mb)}/${fmtMb(d.mem_total_mb)})`;
+
+    setBar(`${prefix}-dsk-bar`, d.disk_used_pct);
+    $(`${prefix}-dsk-text`).textContent = `${d.disk_used_pct}% (${d.disk_total_gb - d.disk_free_gb}/${d.disk_total_gb}GB)`;
+
+    $(`${prefix}-load-text`).textContent = `${d.load_1m}  ${d.load_5m}  ${d.load_15m}`;
+}
+
+async function fetchMetrics(url) {
     try {
-        const res = await fetch('/api/health/sys', { signal: AbortSignal.timeout(5000) });
-        if (res.status !== 200) { setStatus('sys', 'offline', 'Offline'); return; }
-        const d = await res.json();
-        setStatus('sys', 'online', 'Online');
+        const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (res.status !== 200) return null;
+        return await res.json();
+    } catch { return null; }
+}
 
-        setBar('sys-ram-bar', d.mem_used_pct);
-        $('sys-ram-text').textContent = `${d.mem_used_pct}% (${fmtMb(d.mem_total_mb - d.mem_avail_mb)}/${fmtMb(d.mem_total_mb)})`;
+async function checkWebMetrics() {
+    const d = await fetchMetrics('/api/health/web-metrics');
+    if (!d) return;
+    applyMetrics('web', d);
+    $(`web-nginx-text`).textContent = `${d.nginx_procs} procs · ${d.nginx_conn} conn`;
+}
 
-        setBar('sys-dsk-bar', d.disk_used_pct);
-        $('sys-dsk-text').textContent = `${d.disk_used_pct}% (${d.disk_total_gb - d.disk_free_gb}/${d.disk_total_gb}GB)`;
+async function checkDbMetrics() {
+    const d = await fetchMetrics('/api/health/db-metrics');
+    if (!d) return;
+    applyMetrics('db', d);
+    $(`db-pg-text`).textContent = `${d.pg_connections} conn · ${d.process_count} proc`;
+}
 
-        $('sys-load-text').textContent = `${d.load_1m}  ${d.load_5m}  ${d.load_15m}`;
-        $('sys-pg-text').textContent = `${d.pg_connections} conn · ${d.process_count} proc`;
-    } catch {
-        setStatus('sys', 'offline', 'Offline');
-    }
+async function checkDnsMetrics() {
+    const d = await fetchMetrics('/api/health/dns-metrics');
+    if (!d) return;
+    applyMetrics('dns', d);
+    $(`dns-bind-text`).textContent = `${d.named_procs} proc · ${d.queries} queries`;
 }
 
 async function checkAll() {
     const now = new Date().toLocaleTimeString();
 
     for (const check of CHECKS) {
-        if (check.id === 'sys') { await checkSys(); continue; }
         setStatus(check.id, 'loading', 'Checking...');
-
         try {
             const res = await fetch(check.url, { signal: AbortSignal.timeout(5000) });
-            if (check.ok(res)) {
-                setStatus(check.id, 'online', 'Online');
-            } else {
-                setStatus(check.id, 'offline', `Error ${res.status}`);
-            }
-        } catch {
-            setStatus(check.id, 'offline', 'Offline');
-        }
+            setStatus(check.id, check.ok(res) ? 'online' : 'offline', check.ok(res) ? 'Online' : `Error ${res.status}`);
+        } catch { setStatus(check.id, 'offline', 'Offline'); }
     }
+
+    await Promise.all([checkWebMetrics(), checkDbMetrics(), checkDnsMetrics()]);
 
     $('last-checked').textContent = now;
 }

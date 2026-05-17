@@ -194,31 +194,34 @@ resolvectl domain eth1 lab.vbox
 
 ### Reverse Proxy for Health Checks
 
-To avoid mixed-content issues (HTTPS page → HTTP fetch), nginx proxies internal health requests:
+To avoid mixed-content issues (HTTPS page → HTTP fetch), nginx proxies all internal requests:
 
-| Browser URL | Upstream |
-|-------------|----------|
-| `https://web1.lab.vbox/api/health/db` | `http://192.168.56.12:8080/` |
-| `https://web1.lab.vbox/api/health/dns` | `http://db1.lab.vbox:8080/` (resolved via BIND) |
+| Browser URL | Upstream | Service |
+|-------------|----------|---------|
+| `https://web1.lab.vbox/api/health/db` | `http://192.168.56.12:8080/` | DB health check |
+| `https://web1.lab.vbox/api/health/dns` | `http://db1.lab.vbox:8080/` (via BIND) | DNS resolution check |
+| `https://web1.lab.vbox/api/health/web-metrics` | `http://127.0.0.1:8082/` | web1 system metrics |
+| `https://web1.lab.vbox/api/health/db-metrics` | `http://192.168.56.12:8081/` | db1 system + PG metrics |
+| `https://web1.lab.vbox/api/health/dns-metrics` | `http://192.168.56.5:8083/` | dns system + BIND metrics |
 
 ```nginx
-location /api/health/db {
-    proxy_pass http://192.168.56.12:8080/;
-}
-location /api/health/dns {
+location /api/health/db      { proxy_pass http://192.168.56.12:8080/; }
+location /api/health/web-metrics { proxy_pass http://127.0.0.1:8082/; }
+location /api/health/db-metrics  { proxy_pass http://192.168.56.12:8081/; }
+location /api/health/dns-metrics  {
     resolver 192.168.56.5;
-    set $dns_target http://db1.lab.vbox:8080/;
-    proxy_pass $dns_target;
+    set $target http://192.168.56.5:8083/;
+    proxy_pass $target;
 }
 ```
 
 ### Web Dashboard
 
-Open `https://web1.lab.vbox` (or `http://web1.lab.vbox` — redirects to HTTPS) to see a live dashboard with three status cards:
+Open `https://web1.lab.vbox` (or `http://web1.lab.vbox` — redirects to HTTPS) to see a live dashboard with three status cards, each containing system metrics:
 
-- **WEB** — checks nginx (GET `/`)
-- **DB** — checks PostgreSQL via nginx proxy → health-server at `192.168.56.12:8080`
-- **DNS** — checks name resolution via nginx proxy → `http://db1.lab.vbox:8080`
+- **WEB** — nginx status + RAM/disk/CPU metrics from web1
+- **DB** — PostgreSQL status + RAM/disk/CPU/PG metrics from db1
+- **DNS** — DNS resolution + RAM/disk/CPU/BIND metrics from dns
 
 Auto-refreshes every 10 seconds. Indicators: green (online), yellow (checking), red (offline).
 
@@ -235,9 +238,9 @@ Since the certificate is self-signed, your browser will show a warning:
 
 `scripts/setup-postgres.sh` installs PostgreSQL, creates user `labuser` and database `labdb`.
 
-It also launches a Python health-server on port 8080 that:
-- Returns JSON with PostgreSQL status
-- Checks via `pg_isready`
+It also launches two Python servers:
+- **health-server** (port 8080) — returns `{"status":"online","pg_ready":true}` used by WEB card
+- **metrics-server** (port 8081) — returns RAM, disk, CPU, PG connections, process count used by DB card
 
 ```bash
 sudo -u postgres psql -c "\l labdb"
@@ -396,8 +399,8 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost/  # → 200
 
 - Open `https://web1.lab.vbox` (or `http://web1.lab.vbox` — redirected to HTTPS)
 - Accept the self-signed certificate warning in the browser
-- You should see 3 status cards: WEB, DB, DNS
-- All three should turn green within 10 seconds
+- You should see 3 cards: WEB (nginx metrics), DB (PG metrics), DNS (BIND metrics)
+- All cards should turn green within 10 seconds, metrics should populate
 
 ### 9.5 PostgreSQL Check
 

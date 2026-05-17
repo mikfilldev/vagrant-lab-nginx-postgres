@@ -61,6 +61,66 @@ chmod 640 /var/named/lab.vbox.zone /var/named/56.168.192.zone
 firewall-cmd --add-service=dns --permanent
 firewall-cmd --reload
 
+cat > /usr/local/bin/metrics-dns.py << 'PYEOF'
+#!/usr/bin/env python3
+import http.server, json, shutil, subprocess
+
+class DnsMetricsHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        with open("/proc/meminfo") as f:
+            mem = dict(line.split(":") for line in f if ":" in line)
+        mem_total = int(mem["MemTotal"].strip().split()[0]) // 1024
+        mem_avail = int(mem["MemAvailable"].strip().split()[0]) // 1024
+        mem_pct = round((mem_total - mem_avail) / mem_total * 100, 1)
+
+        du = shutil.disk_usage("/")
+        disk_total = du.total // (1024**3)
+        disk_free = du.free // (1024**3)
+        disk_pct = round((du.total - du.free) / du.total * 100, 1)
+
+        with open("/proc/loadavg") as f:
+            load = f.read().split()[:3]
+
+        named_procs = "?"
+        try:
+            r = subprocess.run(["pgrep", "-c", "named"], capture_output=True, text=True, timeout=3)
+            named_procs = int(r.stdout.strip())
+        except: pass
+
+        queries = "?"
+        try:
+            r = subprocess.run(["cat", "/proc/net/netstat"], capture_output=True, text=True, timeout=3)
+            lines = r.stdout.strip().split("\n")
+            for i, line in enumerate(lines):
+                if "TcpExt:" in line and i + 1 < len(lines):
+                    cols = line.split()[1:]
+                    vals = lines[i + 1].split()[1:]
+                    if "ListenOverflows" in cols:
+                        idx = cols.index("ListenOverflows")
+                        queries = sum(int(v) for v in vals[idx:])
+                        break
+        except: pass
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps({
+            "mem_total_mb": mem_total, "mem_avail_mb": mem_avail,
+            "mem_used_pct": mem_pct,
+            "disk_total_gb": disk_total, "disk_free_gb": disk_free,
+            "disk_used_pct": disk_pct,
+            "load_1m": float(load[0]), "load_5m": float(load[1]),
+            "load_15m": float(load[2]),
+            "named_procs": named_procs, "queries": queries,
+        }).encode())
+    def log_message(self, *a): pass
+
+http.server.HTTPServer(("0.0.0.0", 8083), DnsMetricsHandler).serve_forever()
+PYEOF
+
+chmod +x /usr/local/bin/metrics-dns.py
+nohup python3 /usr/local/bin/metrics-dns.py > /var/log/metrics-dns.log 2>&1 &
+
 systemctl enable --now named
 
 echo "BIND DNS server ready"

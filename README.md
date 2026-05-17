@@ -308,6 +308,85 @@ sudo -u postgres psql -c "\l labdb"
 
 ---
 
+## 9. Verification & Debugging
+
+### 9.1 VM Status
+
+```bash
+vagrant status
+```
+
+Expected: `web1` running, `db1` running. `dns` running if DNS server was not available before `vagrant up`.
+
+### 9.2 DNS Resolution
+
+```bash
+vagrant ssh web1
+ping -c1 web1.lab.vbox       # → 192.168.56.11
+ping -c1 db1.lab.vbox        # → 192.168.56.12
+ping -c1 google.com          # external resolution via forwarders
+```
+
+### 9.3 Nginx Check
+
+```bash
+vagrant ssh web1
+curl -s http://localhost/ | head -10   # should return HTML dashboard
+curl -s -o /dev/null -w "%{http_code}" http://localhost/  # → 200
+```
+
+### 9.4 Web Dashboard in Browser
+
+- Open `http://192.168.56.11` from the host machine
+- You should see 3 status cards: WEB, DB, DNS
+- All three should turn green within 10 seconds
+
+### 9.5 PostgreSQL Check
+
+```bash
+vagrant ssh db1
+sudo -u postgres psql -c "\l labdb"   # database should exist
+sudo -u postgres psql -c "\du"        # user labuser should exist
+```
+
+### 9.6 Health-Server Check (from web1)
+
+```bash
+vagrant ssh web1
+curl -s http://192.168.56.12:8080/ | python3 -m json.tool
+```
+
+Expected output:
+```json
+{
+    "status": "online",
+    "service": "postgresql",
+    "host": "db1.lab.vbox",
+    "pg_ready": true
+}
+```
+
+### 9.7 Browser Shows "Error 0" on Status Cards
+
+If the dashboard shows `Error 0` for DB and DNS cards, the `script.js` uses `mode: 'no-cors'` which blocks reading the response status. Fix:
+
+```bash
+vagrant ssh web1
+sudo cp /vagrant/web/script.js /var/www/html/
+```
+
+Then hard-reload the browser page (Ctrl+F5).
+
+### 9.8 Logs
+
+```bash
+vagrant ssh web1   && sudo journalctl -u nginx --no-pager -n 20
+vagrant ssh db1    && cat /var/log/health-server.log
+vagrant ssh dns    && sudo journalctl -u named --no-pager -n 20
+```
+
+---
+
 ## Vagrant Commands
 
 | Command | Action |

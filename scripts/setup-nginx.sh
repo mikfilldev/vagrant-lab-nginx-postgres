@@ -128,6 +128,7 @@ http.server.HTTPServer(("127.0.0.1", 8082), WebMetricsHandler).serve_forever()
 PYEOF
 
 chmod +x /usr/local/bin/metrics-web.py
+pkill -f metrics-web.py 2>/dev/null; sleep 1
 nohup python3 /usr/local/bin/metrics-web.py > /var/log/metrics-web.log 2>&1 &
 
 cp -r /vagrant/web/* /var/www/html/

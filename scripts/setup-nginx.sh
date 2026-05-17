@@ -1,6 +1,39 @@
 #!/bin/bash
 apt-get update
-apt-get install -y nginx
+apt-get install -y nginx openssl
+
+# Self-signed cert for *.lab.vbox
+mkdir -p /etc/nginx/ssl
+openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+  -keyout /etc/nginx/ssl/lab.key \
+  -out /etc/nginx/ssl/lab.crt \
+  -subj "/CN=*.lab.vbox/O=Vagrant Lab/C=UA" \
+  -addext "subjectAltName=DNS:*.lab.vbox,DNS:web1.lab.vbox,DNS:db1.lab.vbox,DNS:dns.lab.vbox"
+
+cat > /etc/nginx/sites-available/default << 'NGINX'
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/ssl/lab.crt;
+    ssl_certificate_key /etc/nginx/ssl/lab.key;
+
+    root /var/www/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+NGINX
 
 cp -r /vagrant/web/* /var/www/html/
 

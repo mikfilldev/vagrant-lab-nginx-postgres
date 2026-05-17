@@ -366,6 +366,16 @@ sudo -u postgres psql -c "\l labdb"
 # http://web1.lab.vbox  (or http://192.168.56.11)
 ```
 
+### Host Machine DNS
+
+For the browser to resolve `web1.lab.vbox`, `db1.lab.vbox`, and `dns.lab.vbox` without a local DNS server, add these entries to `C:\Windows\System32\drivers\etc\hosts` (run Notepad as Administrator):
+
+```
+192.168.56.5  dns.lab.vbox
+192.168.56.11 web1.lab.vbox
+192.168.56.12 db1.lab.vbox
+```
+
 ---
 
 ## 9. Verification & Debugging
@@ -626,6 +636,31 @@ Save as `lab.crt`, then as Administrator:
 
 ```powershell
 certutil -addstore Root lab.crt
+```
+
+### 10.11 VM Not Reachable (Ping / HTTP Timeout)
+
+**Cause:** Windows Firewall blocks ICMP (ping) and may block traffic on the VirtualBox Host-Only network.
+
+**Diagnosis:**
+
+```powershell
+Test-Connection 192.168.56.11 -Count 2
+ping 192.168.56.11
+curl -s http://192.168.56.11/ -o /dev/null -w "%{http_code}"
+```
+
+**Fix — allow ICMP (PowerShell as Administrator):**
+
+```powershell
+New-NetFirewallRule -DisplayName "ICMP allow for VMs" -Protocol ICMPv4 -Enabled True
+```
+
+If HTTP still fails, ensure the VirtualBox Host-Only adapter is set to a **Private** network profile:
+
+```powershell
+Get-NetConnectionProfile -InterfaceAlias "VirtualBox*"
+Set-NetConnectionProfile -InterfaceAlias "VirtualBox*" -NetworkCategory Private
 ```
 
 ---

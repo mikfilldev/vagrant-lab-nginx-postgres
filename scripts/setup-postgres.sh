@@ -77,7 +77,7 @@ class MetricsHandler(http.server.BaseHTTPRequestHandler):
         pg_conn = "?"
         try:
             r = subprocess.run(
-                ["psql", "-U", "postgres", "-Atc",
+                ["sudo", "-u", "postgres", "psql", "-Atc",
                  "SELECT count(*) FROM pg_stat_activity"],
                 capture_output=True, text=True, timeout=3
             )

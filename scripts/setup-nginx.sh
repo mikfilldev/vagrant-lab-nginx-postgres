@@ -19,6 +19,11 @@ server {
 }
 
 server {
+    listen 127.0.0.1:8080;
+    location /nginx_status { stub_status; allow 127.0.0.1; deny all; }
+}
+
+server {
     listen 443 ssl default_server;
     listen [::]:443 ssl default_server;
     server_name _;
@@ -45,12 +50,6 @@ server {
         proxy_pass $dns_target;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    location /nginx_status {
-        stub_status;
-        allow 127.0.0.1;
-        deny all;
     }
 
     location /api/health/db-metrics {
@@ -104,7 +103,7 @@ class WebMetricsHandler(http.server.BaseHTTPRequestHandler):
 
         nginx_conn = "?"
         try:
-            r = urllib.request.urlopen("http://127.0.0.1/nginx_status", timeout=3)
+            r = urllib.request.urlopen("http://127.0.0.1:8080/nginx_status", timeout=3)
             for line in r.read().decode().split("\n"):
                 if "Active connections" in line:
                     nginx_conn = int(line.split(":")[1].strip())

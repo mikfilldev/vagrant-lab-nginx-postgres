@@ -26,26 +26,26 @@ Vagrant.configure("2") do |config|
     end
   end
 
-  config.vm.define "srv1" do |srv|
-    srv.vm.hostname = "srv1"
-    srv.vm.network "private_network", ip: "192.168.56.11"
-    srv.vm.provider "virtualbox" do |vb|
+  config.vm.define "web1" do |web|
+    web.vm.hostname = "web1"
+    web.vm.network "private_network", ip: "192.168.56.11"
+    web.vm.provider "virtualbox" do |vb|
       vb.memory = 1024
       vb.cpus = 1
     end
-    srv.vm.provision "shell", path: "scripts/setup-dns.sh"
-    srv.vm.provision "shell", path: "scripts/setup-nginx.sh"
+    web.vm.provision "shell", path: "scripts/setup-dns.sh"
+    web.vm.provision "shell", path: "scripts/setup-nginx.sh"
   end
 
-  config.vm.define "srv2" do |srv|
-    srv.vm.hostname = "srv2"
-    srv.vm.network "private_network", ip: "192.168.56.12"
-    srv.vm.provider "virtualbox" do |vb|
+  config.vm.define "db1" do |db|
+    db.vm.hostname = "db1"
+    db.vm.network "private_network", ip: "192.168.56.12"
+    db.vm.provider "virtualbox" do |vb|
       vb.memory = 1024
       vb.cpus = 1
     end
-    srv.vm.provision "shell", path: "scripts/setup-dns.sh"
-    srv.vm.provision "shell", path: "scripts/setup-postgres.sh",
+    db.vm.provision "shell", path: "scripts/setup-dns.sh"
+    db.vm.provision "shell", path: "scripts/setup-postgres.sh",
       args: [pg_password]
   end
 end

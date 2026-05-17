@@ -13,7 +13,7 @@ const CHECKS = [
     },
     {
         id: 'dns',
-        url: 'http://srv2.lab.vbox:8080/',
+        url: 'http://db1.lab.vbox:8080/',
         label: 'DNS',
         ok: (res) => res.status === 200,
     },

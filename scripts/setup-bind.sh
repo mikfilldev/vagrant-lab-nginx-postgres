@@ -36,8 +36,8 @@ $TTL 86400
     IN  NS  dns.lab.vbox.
 
 dns     IN  A   192.168.56.5
-srv1    IN  A   192.168.56.11
-srv2    IN  A   192.168.56.12
+web1    IN  A   192.168.56.11
+db1    IN  A   192.168.56.12
 EOF
 
 cat > /var/named/56.168.192.zone << 'EOF'
@@ -51,8 +51,8 @@ $TTL 86400
     IN  NS  dns.lab.vbox.
 
 5   IN  PTR dns.lab.vbox.
-11  IN  PTR srv1.lab.vbox.
-12  IN  PTR srv2.lab.vbox.
+11  IN  PTR web1.lab.vbox.
+12  IN  PTR db1.lab.vbox.
 EOF
 
 chown -R named:named /var/named

@@ -12,4 +12,39 @@ CREATE DATABASE labdb OWNER labuser;
 GRANT ALL PRIVILEGES ON DATABASE labdb TO labuser;
 SQL
 
+cat > /usr/local/bin/health-server.py << 'PYEOF'
+#!/usr/bin/env python3
+import http.server, json, subprocess
+
+class HealthHandler(http.server.BaseHTTPRequestHandler):
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        self.end_headers()
+
+    def do_GET(self):
+        pg_status = subprocess.run(
+            ["pg_isready", "-q"], capture_output=True
+        ).returncode == 0
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(json.dumps({
+            "status": "online" if pg_status else "degraded",
+            "service": "postgresql",
+            "host": "srv2.lab.vbox",
+            "pg_ready": pg_status,
+        }).encode())
+
+    def log_message(self, *a): pass
+
+http.server.HTTPServer(("0.0.0.0", 8080), HealthHandler).serve_forever()
+PYEOF
+
+chmod +x /usr/local/bin/health-server.py
+nohup python3 /usr/local/bin/health-server.py > /var/log/health-server.log 2>&1 &
+
 echo "PostgreSQL ready: user=labuser, db=labdb"

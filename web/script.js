@@ -27,6 +27,15 @@ function fmtMb(mb) {
     return `${mb}MB`;
 }
 
+function fmtUptime(seconds) {
+    const d = Math.floor(seconds / 86400);
+    const h = Math.floor((seconds % 86400) / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m`;
+}
+
 function applyMetrics(prefix, d) {
     setBar(`${prefix}-ram-bar`, d.mem_used_pct);
     $(`${prefix}-ram-text`).textContent = `${d.mem_used_pct}% (${fmtMb(d.mem_total_mb - d.mem_avail_mb)}/${fmtMb(d.mem_total_mb)})`;
@@ -35,6 +44,7 @@ function applyMetrics(prefix, d) {
     $(`${prefix}-dsk-text`).textContent = `${d.disk_used_pct}% (${d.disk_total_gb - d.disk_free_gb}/${d.disk_total_gb}GB)`;
 
     $(`${prefix}-load-text`).textContent = `${d.load_1m}  ${d.load_5m}  ${d.load_15m}`;
+    $(`${prefix}-uptime`).textContent = fmtUptime(d.uptime_seconds);
 }
 
 async function fetchMetrics(url) {

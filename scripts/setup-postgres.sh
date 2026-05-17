@@ -74,6 +74,8 @@ class MetricsHandler(http.server.BaseHTTPRequestHandler):
             load = f.read().split()[:3]
         load_1m, load_5m, load_15m = load
 
+        uptime_seconds = float(open("/proc/uptime").read().split()[0])
+
         # PostgreSQL connections
         pg_conn = "?"
         try:
@@ -111,6 +113,7 @@ class MetricsHandler(http.server.BaseHTTPRequestHandler):
             "load_1m": float(load_1m),
             "load_5m": float(load_5m),
             "load_15m": float(load_15m),
+            "uptime_seconds": uptime_seconds,
             "pg_connections": pg_conn,
             "process_count": proc_count,
         }).encode())

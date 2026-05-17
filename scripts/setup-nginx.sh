@@ -94,6 +94,8 @@ class WebMetricsHandler(http.server.BaseHTTPRequestHandler):
         with open("/proc/loadavg") as f:
             load = f.read().split()[:3]
 
+        uptime_seconds = float(open("/proc/uptime").read().split()[0])
+
         nginx_procs = "?"
         try:
             r = subprocess.run(["ps", "-C", "nginx", "--no-headers"],
@@ -120,6 +122,7 @@ class WebMetricsHandler(http.server.BaseHTTPRequestHandler):
             "disk_used_pct": disk_pct,
             "load_1m": float(load[0]), "load_5m": float(load[1]),
             "load_15m": float(load[2]),
+            "uptime_seconds": uptime_seconds,
             "nginx_procs": nginx_procs, "nginx_conn": nginx_conn,
         }).encode())
     def log_message(self, *a): pass

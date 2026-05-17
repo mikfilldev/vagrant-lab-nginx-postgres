@@ -32,6 +32,20 @@ server {
     location / {
         try_files $uri $uri/ =404;
     }
+
+    location /api/health/db {
+        proxy_pass http://192.168.56.12:8080/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location /api/health/dns {
+        resolver 192.168.56.5 valid=10s;
+        set $dns_target http://db1.lab.vbox:8080/;
+        proxy_pass $dns_target;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
 }
 NGINX
 

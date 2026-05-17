@@ -185,17 +185,49 @@ resolvectl domain eth1 lab.vbox
 
 ## 4. Nginx Server (web1)
 
-`scripts/setup-nginx.sh` installs nginx and copies the `web/` directory to `/var/www/html/`.
+`scripts/setup-nginx.sh` installs nginx, generates a self-signed SSL cert for `*.lab.vbox`, and copies the `web/` directory to `/var/www/html/`.
+
+### HTTPS
+
+- HTTP (80) redirects to HTTPS (443), blocking direct HTTP access
+- Self-signed certificate valid for 10 years at `/etc/nginx/ssl/lab.crt`
+
+### Reverse Proxy for Health Checks
+
+To avoid mixed-content issues (HTTPS page → HTTP fetch), nginx proxies internal health requests:
+
+| Browser URL | Upstream |
+|-------------|----------|
+| `https://web1.lab.vbox/api/health/db` | `http://192.168.56.12:8080/` |
+| `https://web1.lab.vbox/api/health/dns` | `http://db1.lab.vbox:8080/` (resolved via BIND) |
+
+```nginx
+location /api/health/db {
+    proxy_pass http://192.168.56.12:8080/;
+}
+location /api/health/dns {
+    resolver 192.168.56.5;
+    set $dns_target http://db1.lab.vbox:8080/;
+    proxy_pass $dns_target;
+}
+```
 
 ### Web Dashboard
 
-Open `http://web1.lab.vbox` to see a live dashboard with three status cards:
+Open `https://web1.lab.vbox` (or `http://web1.lab.vbox` — redirects to HTTPS) to see a live dashboard with three status cards:
 
 - **WEB** — checks nginx (GET `/`)
-- **DB** — checks PostgreSQL via health-server at `192.168.56.12:8080`
-- **DNS** — checks name resolution via `http://db1.lab.vbox:8080`
+- **DB** — checks PostgreSQL via nginx proxy → health-server at `192.168.56.12:8080`
+- **DNS** — checks name resolution via nginx proxy → `http://db1.lab.vbox:8080`
 
 Auto-refreshes every 10 seconds. Indicators: green (online), yellow (checking), red (offline).
+
+### Accept the Self-Signed Certificate
+
+Since the certificate is self-signed, your browser will show a warning:
+
+- **Chrome/Edge:** click "Advanced" → "Proceed to web1.lab.vbox (unsafe)"
+- **Firefox:** click "Accept the Risk and Continue"
 
 ---
 
@@ -325,7 +357,8 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost/  # → 200
 
 ### 9.4 Web Dashboard in Browser
 
-- Open `http://192.168.56.11` from the host machine
+- Open `https://web1.lab.vbox` (or `http://web1.lab.vbox` — redirected to HTTPS)
+- Accept the self-signed certificate warning in the browser
 - You should see 3 status cards: WEB, DB, DNS
 - All three should turn green within 10 seconds
 
@@ -354,9 +387,15 @@ Expected output:
 }
 ```
 
-### 9.7 Browser Shows "Error 0" on Status Cards
+### 9.7 Browser Shows "Offline" on DB/DNS Cards
 
-If the dashboard shows `Error 0` for DB and DNS cards, the `script.js` uses `mode: 'no-cors'` which blocks reading the response status. Fix:
+If the dashboard shows DB/DNS as Offline, causes can be:
+
+- **Mixed content:** page loaded over HTTPS but JS fetches `http://...` — browser blocks it. Fix: use nginx proxy paths (`/api/health/db`, `/api/health/dns`) as already configured.
+- **Self-signed cert not accepted:** some browsers may block fetch if cert is not trusted.
+- **VM not running:** check `vagrant status`
+
+After any script change, update the files on web1:
 
 ```bash
 vagrant ssh web1

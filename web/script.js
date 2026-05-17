@@ -7,13 +7,13 @@ const CHECKS = [
     },
     {
         id: 'db',
-        url: 'http://192.168.56.12:8080/',
+        url: '/api/health/db',
         label: 'DB',
         ok: (res) => res.status === 200,
     },
     {
         id: 'dns',
-        url: 'http://db1.lab.vbox:8080/',
+        url: '/api/health/dns',
         label: 'DNS',
         ok: (res) => res.status === 200,
     },

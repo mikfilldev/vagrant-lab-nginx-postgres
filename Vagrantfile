@@ -13,7 +13,6 @@ Vagrant.configure("2") do |config|
         vb.cpus = 1
       end
       dns.vm.provision "shell", path: "scripts/setup-bind.sh"
-    end
   end
 
   config.vm.define "web1" do |web|

@@ -20,6 +20,18 @@ Vagrant Lab/
 
 ---
 
+### Вибір Vagrant box
+
+| Box | Версія | Пакети | Особливості |
+|-----|--------|--------|-------------|
+| `ubuntu/jammy64` | 22.04 LTS | nginx 1.18, pg 14 | Офіційний від Canonical, найстабільніший, але застарілий |
+| **`bento/ubuntu-24.04`** | **24.04 LTS** | **nginx 1.24, pg 16** | **Від Bento (Chef). Свіжі пакети, мінімум зайвого. Найкращий вибір** |
+| `generic/ubuntu2404` | 24.04 LTS | те саме | Ще «худіший», може потребувати доналаштування |
+
+**Рекомендація:** `bento/ubuntu-24.04`
+
+---
+
 ### 1. Встановити Vagrant
 
 ```powershell
@@ -120,7 +132,7 @@ echo "PostgreSQL ready: user=labuser, db=labdb"
 
 ```ruby
 Vagrant.configure("2") do |config|
-  config.vm.box = "ubuntu/noble64"
+  config.vm.box = "bento/ubuntu-24.04"
 
   # Read PostgreSQL password
   pg_password = File.read("secrets/pg_password.txt").strip rescue "changeme"

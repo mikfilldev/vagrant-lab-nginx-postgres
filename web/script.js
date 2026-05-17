@@ -40,7 +40,7 @@ async function checkAll() {
         setStatus(check.id, 'loading', 'Checking...');
 
         try {
-            const res = await fetch(check.url, { mode: 'no-cors', signal: AbortSignal.timeout(5000) });
+            const res = await fetch(check.url, { signal: AbortSignal.timeout(5000) });
             if (check.ok(res)) {
                 setStatus(check.id, 'online', 'Online');
             } else {

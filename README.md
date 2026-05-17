@@ -1,12 +1,12 @@
 # Vagrant Lab — Nginx + PostgreSQL + DNS
 
-Три віртуальні машини: **web1** (Nginx + dashboard), **db1** (PostgreSQL), **dns** (BIND на Oracle Linux).
+Three virtual machines: **web1** (Nginx + dashboard), **db1** (PostgreSQL), **dns** (BIND on Oracle Linux).
 
-Домен: `*.lab.vbox` | DNS: `192.168.56.5` (BIND на Oracle Linux 10, додається автоматично)
+Domain: `*.lab.vbox` | DNS: `192.168.56.5` (BIND on Oracle Linux 10, provisioned automatically)
 
 ---
 
-## Структура проекту
+## Project Structure
 
 ```
 Vagrant Lab/
@@ -28,29 +28,29 @@ Vagrant Lab/
 
 ---
 
-## Вибір Vagrant box
+## Vagrant Box Selection
 
-| Box | Версія | Пакети | Особливості |
-|-----|--------|--------|-------------|
-| `ubuntu/jammy64` | 22.04 LTS | nginx 1.18, pg 14 | Офіційний від Canonical, найстабільніший, але застарілий |
-| **`bento/ubuntu-24.04`** | **24.04 LTS** | **nginx 1.24, pg 16** | **Від Bento (Chef). Свіжі пакети, мінімум зайвого. Найкращий вибір** |
-| `generic/ubuntu2404` | 24.04 LTS | те саме | Ще «худіший», може потребувати доналаштування |
+| Box | Version | Packages | Notes |
+|-----|---------|----------|-------|
+| `ubuntu/jammy64` | 22.04 LTS | nginx 1.18, pg 14 | Official Canonical, most stable but outdated |
+| **`bento/ubuntu-24.04`** | **24.04 LTS** | **nginx 1.24, pg 16** | **From Bento (Chef). Fresh packages, minimal bloat. Recommended** |
+| `generic/ubuntu2404` | 24.04 LTS | same | Leaner, may need extra config |
 
-**Рекомендація:** `bento/ubuntu-24.04`
+**Recommendation:** `bento/ubuntu-24.04`
 
 ---
 
-## 1. Встановити Vagrant
+## 1. Install Vagrant
 
 ```powershell
 winget install Hashicorp.Vagrant
 ```
 
-Або завантажити з https://www.vagrantup.com/downloads
+Or download from https://www.vagrantup.com/downloads
 
 ---
 
-## 2. Генератор пароля для PostgreSQL
+## 2. PostgreSQL Password Generator
 
 `scripts/generate-password.py`:
 
@@ -74,16 +74,16 @@ python3 scripts/generate-password.py
 
 ---
 
-## 3. DNS сервер (BIND на Oracle Linux 10)
+## 3. DNS Server (BIND on Oracle Linux 10)
 
-Скрипт `scripts/setup-bind.sh` встановлює BIND на Oracle Linux 10 та налаштовує:
+The `scripts/setup-bind.sh` script installs BIND on Oracle Linux 10 and configures:
 
 - Forward zone `lab.vbox`
 - Reverse zone `56.168.192.in-addr.arpa`
 
-### Записи зони
+### Zone Records
 
-| Ім'я | IP |
+| Name | IP |
 |------|----|
 | `dns.lab.vbox` | `192.168.56.5` |
 | `web1.lab.vbox` | `192.168.56.11` |
@@ -144,26 +144,26 @@ $TTL 86400
 12  IN  PTR db1.lab.vbox.
 ```
 
-### Розбір zone file
+### Zone File Reference
 
-- **`$TTL 1D`** — час життя записів за замовчуванням (1 день)
-- **`@`** — скорочення для поточної зони (`lab.vbox.`)
-- **`IN`** — клас запису (Internet)
-- **`SOA (Start of Authority)`** — головний запис зони:
-  - `dns.lab.vbox.` — primary DNS сервер (MNAME)
-  - `admin.lab.vbox.` — email адміністратора
-  - serial — номер версії (інкрементити при кожній зміні)
-  - refresh — як часто перевіряти оновлення
-  - retry — як часто повторювати при невдачі
-  - expire — через скільки slave перестає відповідати
-  - minimum — TTL для негативних відповідей
-- **`NS`** — DNS сервер для зони
-- **`A`** — мапить ім'я в IPv4
-- **`PTR`** — зворотній запис (IP → ім'я)
+- **`$TTL 1D`** — default record TTL (1 day)
+- **`@`** — shorthand for current zone (`lab.vbox.`)
+- **`IN`** — record class (Internet)
+- **`SOA (Start of Authority)`** — the main zone record:
+  - `dns.lab.vbox.` — primary DNS server (MNAME)
+  - `admin.lab.vbox.` — admin email
+  - serial — version number (increment on every change)
+  - refresh — how often to check for updates
+  - retry — how often to retry on failure
+  - expire — when slave stops answering if not updated
+  - minimum — TTL for negative responses
+- **`NS`** — name server for the zone
+- **`A`** — maps hostname to IPv4
+- **`PTR`** — reverse record (IP → name)
 
-**Важливо:** FQDN завжди закінчуються крапкою! `dns.lab.vbox.` — правильно.
+**Important:** FQDNs must end with a dot! `dns.lab.vbox.` is correct.
 
-### Перевірка
+### Verification
 
 ```bash
 sudo named-checkconf
@@ -171,7 +171,7 @@ sudo named-checkzone lab.vbox /var/named/lab.vbox.zone
 sudo systemctl enable --now named
 ```
 
-### Client setup (на кожній VM)
+### Client Setup (on each VM)
 
 `scripts/setup-dns.sh`:
 
@@ -183,30 +183,30 @@ resolvectl domain eth1 lab.vbox
 
 ---
 
-## 4. Nginx сервер (web1)
+## 4. Nginx Server (web1)
 
-`scripts/setup-nginx.sh` встановлює nginx та копіює `web/` до `/var/www/html/`.
+`scripts/setup-nginx.sh` installs nginx and copies the `web/` directory to `/var/www/html/`.
 
 ### Web Dashboard
 
-Сторінка `http://web1.lab.vbox` з трьома картками статусу:
+Open `http://web1.lab.vbox` to see a live dashboard with three status cards:
 
-- **WEB** — перевірка nginx (GET `/`)
-- **DB** — перевірка PostgreSQL через health-сервер на `192.168.56.12:8080`
-- **DNS** — перевірка резолвінгу через `http://db1.lab.vbox:8080`
+- **WEB** — checks nginx (GET `/`)
+- **DB** — checks PostgreSQL via health-server at `192.168.56.12:8080`
+- **DNS** — checks name resolution via `http://db1.lab.vbox:8080`
 
-Оновлення кожні 10 секунд. Індикатори: зелений (online), жовтий (checking), червоний (offline).
+Auto-refreshes every 10 seconds. Indicators: green (online), yellow (checking), red (offline).
 
 ---
 
-## 5. PostgreSQL сервер (db1)
+## 5. PostgreSQL Server (db1)
 
-`scripts/setup-postgres.sh` встановлює PostgreSQL, створює користувача `labuser` та базу `labdb`.
+`scripts/setup-postgres.sh` installs PostgreSQL, creates user `labuser` and database `labdb`.
 
-Додатково запускає health-сервер на Python (порт 8080), який:
-- Відповідає JSON зі статусом PostgreSQL
-- Має CORS для запитів з web1
-- Перевіряє `pg_isready`
+It also launches a Python health-server on port 8080 that:
+- Returns JSON with PostgreSQL status
+- Has CORS headers for cross-origin requests from web1
+- Checks via `pg_isready`
 
 ```bash
 sudo -u postgres psql -c "\l labdb"
@@ -216,9 +216,9 @@ sudo -u postgres psql -c "\l labdb"
 
 ## 6. Vagrantfile
 
-Vagrantfile автоматично перевіряє доступність DNS на `192.168.56.5:53`:
-- Якщо DNS **не відповідає** — створює VM `dns` з Oracle Linux 10 та BIND
-- Якщо DNS **працює** — пропускає створення
+The Vagrantfile automatically checks if DNS at `192.168.56.5:53` is reachable:
+- If DNS **does not respond** — provisions the `dns` VM with Oracle Linux 10 + BIND
+- If DNS **is already running** — skips DNS VM creation
 
 ```ruby
 require 'socket'
@@ -285,35 +285,43 @@ secrets/
 
 ---
 
-## 8. Запуск
+## 8. Quick Start
 
 ```bash
-# Згенерувати пароль
+# Generate PostgreSQL password
 python3 scripts/generate-password.py
 
-# Запустити VMs
+# Start all VMs
 vagrant up
 
-# Перевірити web1
+# Check web1
 vagrant ssh web1
 curl localhost
 
-# Перевірити db1
+# Check db1
 vagrant ssh db1
 sudo -u postgres psql -c "\l labdb"
 
-# Відкрити дашборд у браузері
-# http://web1.lab.vbox  (або http://192.168.56.11)
+# Open dashboard in browser
+# http://web1.lab.vbox  (or http://192.168.56.11)
 ```
 
 ---
 
-## Vagrant команди
+## Vagrant Commands
 
-| Команда | Дія |
-|---------|------|
-| `vagrant up` | Запустити всі VM |
-| `vagrant ssh web1` | SSH до web1 |
-| `vagrant halt` | Зупинити всі VM |
-| `vagrant destroy` | Видалити всі VM |
-| `vagrant status` | Статус VM |
+| Command | Action |
+|---------|--------|
+| `vagrant up` | Start all VMs |
+| `vagrant ssh web1` | SSH to web1 |
+| `vagrant halt` | Stop all VMs |
+| `vagrant destroy` | Remove all VMs |
+| `vagrant status` | VM status |
+
+---
+
+## Git Remote
+
+```bash
+git remote add origin git@github.com:mikfilldev/vagrant-lab-nginx-postgres.git
+```
